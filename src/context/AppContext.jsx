@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { cacheClear, cacheGet, cacheSet, flushOutbox, getOutbox, subscribeOutbox } from '../lib/offline'
+import { findActivePeriod } from '../lib/activeMonth'
 import { supabase } from '../lib/supabase'
 
 const Ctx = createContext(null)
@@ -18,6 +19,8 @@ export function AppProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [theme, setTheme] = useState(initialTheme)
   const [period, setPeriod] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 })
+  // Mes activo: el último abierto (empieza con el sueldo), no el del calendario
+  const [activePeriod, setActivePeriod] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 })
   const [toast, setToast] = useState(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [pending, setPending] = useState(() => getOutbox().length)
@@ -53,6 +56,29 @@ export function AppProvider({ children }) {
     setProfile(data ?? { id: userId, currency: 'CLP', full_name: null })
   }, [userId])
   useEffect(() => { loadProfile() }, [loadProfile])
+
+  // Al entrar, la app parte en el mes activo; después se recalcula al crear, cerrar o reabrir meses
+  const refreshActive = useCallback(async () => {
+    if (!userId) return null
+    const p = await findActivePeriod()
+    setActivePeriod(p)
+    return p
+  }, [userId])
+  useEffect(() => {
+    if (!userId) return
+    let alive = true
+    findActivePeriod().then((p) => {
+      if (!alive) return
+      setActivePeriod(p)
+      setPeriod(p)
+    })
+    const onMonths = () => refreshActive()
+    window.addEventListener('fa-months', onMonths)
+    return () => {
+      alive = false
+      window.removeEventListener('fa-months', onMonths)
+    }
+  }, [userId, refreshActive])
 
   // Sincroniza movimientos guardados sin conexión al volver la red
   useEffect(() => {
@@ -104,6 +130,8 @@ export function AppProvider({ children }) {
       toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
       period,
       setPeriod,
+      activePeriod,
+      refreshActive,
       shiftMonth,
       notify,
       online,
@@ -111,7 +139,7 @@ export function AppProvider({ children }) {
       recovery,
       endRecovery: () => setRecovery(false)
     }),
-    [session, profile, loadProfile, theme, period, shiftMonth, notify, online, pending, recovery]
+    [session, profile, loadProfile, theme, period, activePeriod, refreshActive, shiftMonth, notify, online, pending, recovery]
   )
 
   return (

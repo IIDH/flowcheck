@@ -319,7 +319,18 @@ export default function Presupuesto() {
       notify(friendlyError(created.error), 'error')
       return false
     }
-    return run(() => supabase.from('budget_items').upsert({ month_id: month.id, account_id: created.data.id, planned: amount }, { onConflict: 'month_id,account_id' }), `${name} agregada`)
+    // También entra en los meses siguientes que ya creaste y siguen abiertos (ej: diciembre abierto antes de tiempo)
+    const later = await supabase
+      .from('months')
+      .select('id, year, month')
+      .eq('closed', false)
+      .or(`year.gt.${period.year},and(year.eq.${period.year},month.gt.${period.month})`)
+    const targets = [month, ...(later.data ?? [])]
+    const extra = (later.data ?? []).map((x) => periodLabel(x).split(' ')[0]).join(', ')
+    return run(
+      () => supabase.from('budget_items').upsert(targets.map((x) => ({ month_id: x.id, account_id: created.data.id, planned: amount })), { onConflict: 'month_id,account_id' }),
+      extra ? `${name} agregada (también en ${extra})` : `${name} agregada`
+    )
   }
 
   async function doArchive(acc, actual, message) {
@@ -394,6 +405,7 @@ export default function Presupuesto() {
     const { error } = await supabase.from('months').delete().eq('id', month.id)
     if (error) return notify(friendlyError(error), 'error')
     notify(`Presupuesto de ${periodLabel(period)} borrado`)
+    window.dispatchEvent(new CustomEvent('fa-months'))
     reload()
   }
 
