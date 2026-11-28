@@ -13,6 +13,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   })
   const json = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(json.error || `Error ${res.status}`)
+  // Crear, cerrar o reabrir un mes puede cambiar cuál es el mes activo
+  if (method === 'POST' && path.startsWith('/months/')) window.dispatchEvent(new CustomEvent('fa-months'))
   return json
 }
 
