@@ -147,9 +147,6 @@ export default async function handler(req, res) {
   }
   const monthEnded = current.closed || new Date(year, month, 0) < new Date(today.getFullYear(), today.getMonth(), today.getDate())
   if (monthEnded && plannedSave > 0 && saved < plannedSave) alerts.push({ level: 'warn', type: 'saving_short', amount: round(plannedSave - saved) })
-  if (projection && projection.variablePlanned > 0 && projection.projectedVariable > projection.variablePlanned * 1.05) {
-    alerts.push({ level: 'warn', type: 'pace', amount: round(projection.projectedVariable - projection.variablePlanned) })
-  }
 
   // Saldo acumulado de los ahorros (saldo inicial + aportes de todos los meses).
   // Un ahorro archivado con saldo sigue contando: esa plata no desapareció.

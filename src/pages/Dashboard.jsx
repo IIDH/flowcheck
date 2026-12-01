@@ -39,7 +39,6 @@ function alertText(a, currency) {
     case 'unplanned': return <><b>{a.account}</b> tiene {m} gastados sin monto presupuestado.</>
     case 'saving_short': return <>Te faltaron <b>{m}</b> para tu meta de ahorro del mes.</>
     case 'free_over': return <>Gastaste <b>{m}</b> más de tu plata libre.</>
-    case 'pace': return <>A este ritmo, tus gastos variables terminarían el mes <b>{m}</b> sobre lo presupuestado.</>
     default: return null
   }
 }
