@@ -11,15 +11,16 @@ const shift = ({ year, month }, k) => {
 }
 
 /**
- * Cierre de mes: muestra el sobrante (o déficit). Con sobrante, cuánto va a un
- * ahorro y cuánto pasa al mes siguiente. Con déficit, cómo se paga: se descuenta
+ * Cierre de mes: muestra el sobrante (o déficit). Con sobrante, todo pasa al mes
+ * siguiente como plata libre, salvo lo que el usuario elija mandar a un ahorro. Con déficit, cómo se paga: se descuenta
  * el mes siguiente, en cuotas (gasto fijo) o el mes siguiente parte sin deuda.
  */
 export default function CloseMonthDialog({ available, savingsAccounts, onClose, onDone }) {
   const { period, currency, notify } = useApp()
   const surplus = Math.max(available, 0)
   const [accountId, setAccountId] = useState(savingsAccounts[0]?.id ?? '')
-  const [toSavings, setToSavings] = useState(surplus > 0 && savingsAccounts.length ? String(surplus) : '0')
+  // Por defecto el sobrante pasa al mes siguiente como plata libre; el usuario decide si manda algo al ahorro
+  const [toSavings, setToSavings] = useState('0')
   const [busy, setBusy] = useState(false)
   const deficit = available < 0 ? -available : 0
   const [debt, setDebt] = useState('carry')
@@ -69,9 +70,10 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
         {available > 0 ? (
           <div className="stack" style={{ gap: 14, marginTop: 18 }}>
             {savingsAccounts.length === 0 ? (
-              <p className="muted" style={{ fontSize: 14 }}>No tienes categorías de ahorro: todo lo que sobró pasará al mes siguiente. Puedes crear una en Presupuesto.</p>
+              <p className="muted" style={{ fontSize: 14 }}>No tienes categorías de ahorro: todo lo que sobró pasará al mes siguiente como plata libre. Puedes crear una en Presupuesto.</p>
             ) : (
               <>
+                <p className="muted" style={{ fontSize: 14, margin: 0 }}>Lo que sobró pasa al mes siguiente como <b>plata libre</b>. Si quieres, manda una parte a un ahorro.</p>
                 <label className="field">
                   <span className="label">Mandar al ahorro</span>
                   <select className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -83,9 +85,9 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
                   <input className="input input-money" inputMode="decimal" value={toSavings} onChange={(e) => setToSavings(e.target.value)} onFocus={(e) => e.target.select()} />
                 </label>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="chip" onClick={() => setToSavings(String(surplus))}>Todo al ahorro</button>
+                  <button type="button" className={`chip ${amount === 0 ? 'on' : ''}`} onClick={() => setToSavings('0')}>Todo a plata libre</button>
                   <button type="button" className="chip" onClick={() => setToSavings(String(Math.round(surplus / 2)))}>Mitad y mitad</button>
-                  <button type="button" className="chip" onClick={() => setToSavings('0')}>Todo al mes siguiente</button>
+                  <button type="button" className="chip" onClick={() => setToSavings(String(surplus))}>Todo al ahorro</button>
                 </div>
               </>
             )}
@@ -139,7 +141,7 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
             </div>
           ) : (
             <div className="list-row" style={{ gridTemplateColumns: '1fr auto' }}>
-              <span>{carry >= 0 ? 'Pasa al mes siguiente' : 'Se descuenta del mes siguiente'}</span>
+              <span>{carry >= 0 ? 'Pasa al mes siguiente como plata libre' : 'Se descuenta del mes siguiente'}</span>
               <b className="num" style={{ color: carry < 0 ? 'var(--danger)' : 'var(--text)' }}>{carry < 0 ? '−' : '+'}{money(Math.abs(carry), currency)}</b>
             </div>
           )}
