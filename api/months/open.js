@@ -57,6 +57,14 @@ export default async function handler(req, res) {
     const items = await sb.from('budget_items').select('account_id, planned').eq('month_id', prev.data.id)
     if (items.error) return serverError(res, items.error)
     for (const it of items.data) prevPlan.set(it.account_id, Number(it.planned))
+    // Los ajustes por diferencia en fijos (pagaste más o menos) son solo de ese mes:
+    // se deshacen para que el mes nuevo parta con lo que el usuario presupuestó.
+    const moves = await sb.from('budget_moves').select('account_id, other_account_id, reason, amount').eq('month_id', prev.data.id)
+    for (const mv of moves.error ? [] : moves.data) {
+      const s = (mv.reason === 'exceso' ? 1 : -1) * Number(mv.amount)
+      if (prevPlan.has(mv.account_id)) prevPlan.set(mv.account_id, Math.max(prevPlan.get(mv.account_id) - s, 0))
+      if (mv.other_account_id && prevPlan.has(mv.other_account_id)) prevPlan.set(mv.other_account_id, Math.max(prevPlan.get(mv.other_account_id) + s, 0))
+    }
   }
 
   // Deudas en cuotas: entran solo en los meses de sus cuotas; terminadas, se archivan
