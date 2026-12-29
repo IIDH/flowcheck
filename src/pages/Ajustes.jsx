@@ -127,8 +127,8 @@ export default function Ajustes() {
         <div className="card" style={{ gridColumn: '1 / -1' }}>
           <div className="card-head">
             <div>
-              <h3 className="card-title">Recordatorios de gastos fijos</h3>
-              <p className="card-sub">Te avisamos por notificación cuando un gasto fijo con día de vencimiento está por vencer y aún no lo marcas como pagado.</p>
+              <h3 className="card-title">Recordatorios de cuentas fijas</h3>
+              <p className="card-sub">Te avisamos por notificación cuando una cuenta fija con día de vencimiento está por vencer y aún no la marcas como pagada.</p>
             </div>
             {supported && <span className={`badge ${pushOn ? 'badge-ok' : ''}`}>{pushOn ? 'Activos en este dispositivo' : 'Inactivos'}</span>}
           </div>
@@ -149,7 +149,7 @@ export default function Ajustes() {
               {pushOn && <button className="btn btn-ghost btn-sm" onClick={sendTest} disabled={pushBusy}>Enviar prueba</button>}
             </div>
           )}
-          <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>Configura el día de vencimiento de cada gasto fijo en Presupuesto (toca su nombre). Zona horaria: {timezone}.</p>
+          <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>Configura el día de vencimiento de cada cuenta fija en Presupuesto (toca su nombre). Zona horaria: {timezone}.</p>
         </div>
 
         <MfaCard />

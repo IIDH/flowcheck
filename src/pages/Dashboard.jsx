@@ -5,8 +5,9 @@ import EmptyMonth from '../components/EmptyMonth'
 import Onboarding from '../components/Onboarding'
 import PageHead from '../components/PageHead'
 import { useQuickAdd } from '../components/QuickAdd'
-import { IconAlert, IconArrow, IconCheck, IconInfo, IconPlus } from '../components/Icons'
+import { IconAlert, IconArrow, IconCheck, IconInfo, IconLock, IconPlus } from '../components/Icons'
 import { useApp } from '../context/AppContext'
+import { useClosable, useCloseMonth } from '../hooks/useCloseMonth'
 import { fetchSummary } from '../lib/api'
 import { daysLeftIn, monthFigures } from '../lib/figures'
 import { compact, friendlyError, KINDS, MONTHS_SHORT, money, periodLabel } from '../lib/format'
@@ -62,7 +63,7 @@ function GroupCard({ title, actual, planned, sub, tone, done }) {
 }
 
 export default function Dashboard() {
-  const { period, currency, theme, user } = useApp()
+  const { period, currency, theme, user, shiftMonth } = useApp()
   const openAdd = useQuickAdd()
   const [stale, setStale] = useState(false)
   const c = CHART[theme]
@@ -116,6 +117,18 @@ export default function Dashboard() {
     load()
   }, [load])
 
+  // Cerrar el mes desde aquí: primero el anterior si quedó abierto, si no este
+  const closable = useClosable(period)
+  const closing = useCloseMonth({
+    onDone: (closed) => {
+      // Al cerrar el mes que miras, sigue el próximo (si no existe, ofrece crearlo)
+      if (closed.year === period.year && closed.month === period.month) shiftMonth(1)
+      else load()
+    }
+  })
+  const toClose = closable.previous ?? (closable.due ? closable.current : null)
+  const monthOf = (p) => periodLabel(p).split(' ')[0]
+
   const head = <PageHead eyebrow="Inicio" title="Tu" accent="mes" />
 
   if (error) {
@@ -158,7 +171,23 @@ export default function Dashboard() {
 
   return (
     <>
-      {head}
+      <PageHead eyebrow="Inicio" title="Tu" accent="mes">
+        {closable.current && !toClose && (
+          <button className="btn btn-ghost btn-sm" onClick={() => closing.ask(closable.current)} disabled={closing.loading}><IconLock size={14} /> Cerrar mes</button>
+        )}
+      </PageHead>
+      {closing.dialog}
+      {toClose && (
+        <div className="alert alert-info close-banner">
+          <IconLock size={18} />
+          <div>
+            {toClose === closable.previous
+              ? <><b>{monthOf(toClose)} sigue abierto.</b> Ciérralo para que lo que sobró (o faltó) pase a {monthOf(period)}.</>
+              : <><b>¿Terminaste con {monthOf(toClose)}?</b> Ciérralo y sigue con el próximo mes: lo que sobró pasa solo.</>}
+          </div>
+          <button className="btn btn-sm dc-cta" onClick={() => closing.ask(toClose)} disabled={closing.loading}>Cerrar {monthOf(toClose)}</button>
+        </div>
+      )}
       {stale && <div className="alert alert-warn" style={{ marginBottom: 18 }}><IconInfo size={18} /><div>Sin conexión: mostrando los últimos datos guardados en este dispositivo.</div></div>}
       <div className="stack dc-rise">
         <div className="grid grid-main">
@@ -168,19 +197,19 @@ export default function Dashboard() {
             <p className="hero-sub">
               {f.canSpend >= 0 ? (
                 <>
-                  {f.variable.left > 0 && <><b>{m(f.variable.left)}</b> en tus gastos variables · </>}
+                  {f.variable.left > 0 && <><b>{m(f.variable.left)}</b> en tus cuentas variables · </>}
                   <b>{m(Math.max(f.free, 0))}</b> de plata libre
                   {f.free < 0 && <span style={{ color: 'var(--danger)' }}> (te pasaste {m(-f.free)} de lo libre)</span>}
                 </>
               ) : (
-                <>Gastaste más de lo que entró este mes después de tus gastos fijos y ahorro.</>
+                <>Gastaste más de lo que entró este mes después de tus cuentas fijas y ahorro.</>
               )}
             </p>
             {days && f.canSpend > 0 && <p className="hero-day num">≈ {m(f.canSpend / days)} por día · quedan {days} {days === 1 ? 'día' : 'días'}</p>}
             <p className="hero-note num">
               {reserved > 0
-                ? <>Tienes hoy {m(cash)} − {m(reserved)} reservados para {[f.fijo.left > 0 && 'fijos por pagar', f.ahorro.left > 0 && 'tu meta de ahorro'].filter(Boolean).join(' y ')}.</>
-                : <>Ya pagaste tus fijos y tu ahorro del mes: todo lo que tienes hoy es para gastar.</>}
+                ? <>Tienes hoy {m(cash)} − {m(reserved)} reservados para {[f.fijo.left > 0 && 'cuentas fijas por pagar', f.ahorro.left > 0 && 'tu meta de ahorro'].filter(Boolean).join(' y ')}.</>
+                : <>Ya pagaste tus cuentas fijas y tu ahorro del mes: todo lo que tienes hoy es para gastar.</>}
             </p>
             <div className="row hero-actions">
               <button className="btn dc-cta" onClick={() => openAdd({ mode: 'gasto' })}><IconPlus size={16} /> Anotar gasto</button>
@@ -197,8 +226,8 @@ export default function Dashboard() {
               {f.carryIn !== 0 && <div><span>Del mes anterior</span><b className={f.carryIn > 0 ? 'pos' : 'neg'}>{f.carryIn > 0 ? '+' : '−'}{m(Math.abs(f.carryIn))}</b></div>}
               {f.withdrawn > 0 && <div><span>Sacado de ahorros</span><b className="pos">+{m(f.withdrawn)}</b></div>}
               <div className="st-sub"><span>Plata del mes</span><b>{m(f.totalIncome)}</b></div>
-              <div><span>Gastos fijos pagados</span><b className={f.fijo.actual ? 'neg' : 'zero'}>−{m(f.fijo.actual)}</b></div>
-              <div><span>Gastos variables</span><b className={f.variable.actual + f.freeSpent ? 'neg' : 'zero'}>−{m(f.variable.actual + f.freeSpent)}</b></div>
+              <div><span>Cuentas fijas pagadas</span><b className={f.fijo.actual ? 'neg' : 'zero'}>−{m(f.fijo.actual)}</b></div>
+              <div><span>Cuentas variables</span><b className={f.variable.actual + f.freeSpent ? 'neg' : 'zero'}>−{m(f.variable.actual + f.freeSpent)}</b></div>
               <div><span>Ahorro apartado</span><b className={f.saved ? 'neg' : 'zero'}>−{m(f.saved)}</b></div>
               <div className="st-total"><span>Tienes hoy</span><b className={cash < 0 ? 'neg' : ''}>{m(cash)}</b></div>
             </div>
@@ -210,18 +239,18 @@ export default function Dashboard() {
 
         <div className="grid grid-3">
           <GroupCard
-            title="Gastos fijos"
+            title="Cuentas fijas"
             actual={m(f.fijo.actual)}
             planned={m(f.fijo.planned)}
             done={f.fijo.planned > 0 && pendingFixed.length === 0}
-            sub={pendingFixed.length ? <>Falta pagar <b>{m(f.fijo.left)}</b>: {pendingFixed.slice(0, 3).map((a) => a.name).join(', ')}{pendingFixed.length > 3 ? '…' : ''}</> : f.fijo.planned > 0 ? 'Todo pagado este mes' : 'Sin gastos fijos'}
+            sub={pendingFixed.length ? <>Falta pagar <b>{m(f.fijo.left)}</b>: {pendingFixed.slice(0, 3).map((a) => a.name).join(', ')}{pendingFixed.length > 3 ? '…' : ''}</> : f.fijo.planned > 0 ? 'Todo pagado este mes' : 'Sin cuentas fijas'}
           />
           <GroupCard
-            title="Gastos variables"
+            title="Cuentas variables"
             actual={m(f.variable.actual + f.freeSpent)}
             planned={m(f.variable.planned)}
             tone={f.variable.actual > f.variable.planned ? 'over' : ''}
-            sub={f.variable.over > 0 ? <span style={{ color: 'var(--danger)' }}>Te pasaste {m(f.variable.over)} en alguna categoría</span> : <>Quedan <b>{m(f.variable.left)}</b> en tus categorías</>}
+            sub={f.variable.over > 0 ? <span style={{ color: 'var(--danger)' }}>Te pasaste {m(f.variable.over)} en alguna cuenta</span> : <>Quedan <b>{m(f.variable.left)}</b> en tus cuentas</>}
           />
           <GroupCard
             title="Ahorro"
@@ -276,11 +305,11 @@ export default function Dashboard() {
 
           <section className="card">
             <div className="card-head">
-              <h3 className="card-title">Por categoría</h3>
+              <h3 className="card-title">Por cuenta</h3>
               <Link to="/presupuesto" className="btn btn-ghost btn-sm">Ajustar <IconArrow className="arrow" size={14} /></Link>
             </div>
             {accountRows.length === 0 ? (
-              <p className="muted">Este mes no tiene categorías todavía.</p>
+              <p className="muted">Este mes no tiene cuentas todavía.</p>
             ) : (
               <div className="list">
                 {accountRows.map((a) => {

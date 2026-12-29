@@ -3,10 +3,12 @@ import CloseMonthDialog from '../components/CloseMonthDialog'
 import { useConfirm } from '../components/ConfirmDialog'
 import EmptyMonth from '../components/EmptyMonth'
 import ImageBar from '../components/ImageBar'
+import Modal from '../components/Modal'
 import MoneyInput from '../components/MoneyInput'
+import MoveMoneySheet from '../components/MoveMoneySheet'
 import PageHead from '../components/PageHead'
 import { useQuickAdd } from '../components/QuickAdd'
-import { IconCheck, IconEdit, IconLock, IconPlus, IconTrash, IconX } from '../components/Icons'
+import { IconCheck, IconEdit, IconLock, IconPlus, IconSwap, IconTrash, IconX } from '../components/Icons'
 import { useApp } from '../context/AppContext'
 import { useAccounts, useMonth } from '../hooks/useMonth'
 import { api, todayISO } from '../lib/api'
@@ -56,7 +58,7 @@ function MoreMenu({ items }) {
   )
 }
 
-/** Editar una categoría: nombre, tipo, color, vencimiento, saldo inicial; o archivarla. */
+/** Editar una cuenta: nombre, tipo, color, vencimiento, saldo inicial; o archivarla. */
 function CategoryDialog({ account, actual, onClose, onSaved, onArchive }) {
   const { notify } = useApp()
   const [f, setF] = useState({
@@ -85,15 +87,15 @@ function CategoryDialog({ account, actual, onClose, onSaved, onArchive }) {
       .eq('id', account.id)
     setBusy(false)
     if (error) return notify(friendlyError(error), 'error')
-    notify('Categoría actualizada')
+    notify('Cuenta actualizada')
     onSaved()
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <Modal onClose={onClose}>
       <form className="modal card" onClick={(e) => e.stopPropagation()} onSubmit={save} role="dialog" aria-modal="true" aria-label={`Editar ${account.name}`}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
-          <h3 className="card-title">Editar categoría</h3>
+          <h3 className="card-title">Editar cuenta</h3>
           <button type="button" className="dc-icon-btn" onClick={onClose} aria-label="Cerrar"><IconX size={16} /></button>
         </div>
         <div className="stack" style={{ gap: 14 }}>
@@ -106,7 +108,7 @@ function CategoryDialog({ account, actual, onClose, onSaved, onArchive }) {
             <div className="segmented" role="radiogroup">
               {GROUPS.map((k) => (
                 <button type="button" key={k} role="radio" aria-checked={f.kind === k} className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>
-                  {{ fijo: 'Fijo', variable: 'Variable', ahorro: 'Ahorro' }[k]}
+                  {{ fijo: 'Fija', variable: 'Variable', ahorro: 'Ahorro' }[k]}
                 </button>
               ))}
             </div>
@@ -136,12 +138,12 @@ function CategoryDialog({ account, actual, onClose, onSaved, onArchive }) {
         </div>
         <div className="row" style={{ marginTop: 22, justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={onArchive}>
-            <IconTrash size={14} /> {actual > 0 ? 'Dejar de usar desde el próximo mes' : 'Quitar categoría'}
+            <IconTrash size={14} /> {actual > 0 ? 'Dejar de usar desde el próximo mes' : 'Quitar cuenta'}
           </button>
           <button className="btn dc-cta" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   )
 }
 
@@ -152,14 +154,8 @@ function ArchiveSavingsDialog({ account, balance, withdrawBlocked, onClose, onCh
   const [busy, setBusy] = useState(false)
   const m = (v) => money(v, currency)
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <div className="modal-backdrop confirm-backdrop" onClick={onClose}>
+    <Modal className="confirm-backdrop" onClose={onClose}>
       <div className="modal card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="as-title">
         <h3 id="as-title" className="card-title">¿Dejas de usar "{account.name}"?</h3>
         <p className="confirm-msg">Este ahorro tiene <b>{m(balance)}</b> juntados. ¿Qué hacemos con esa plata?</p>
@@ -195,11 +191,11 @@ function ArchiveSavingsDialog({ account, balance, withdrawBlocked, onClose, onCh
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 
-/** Fila para agregar una categoría nueva al final de un grupo. */
+/** Fila para agregar una cuenta nueva al final de un grupo. */
 function AddCategory({ kind, onAdd, disabled }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -243,6 +239,7 @@ export default function Presupuesto() {
   const [editing, setEditing] = useState(null)
   const [closing, setClosing] = useState(false)
   const [archiving, setArchiving] = useState(null)
+  const [moving, setMoving] = useState(null)
   const m = (v) => money(v, currency)
 
   const loadIncomes = useCallback(async () => {
@@ -286,7 +283,7 @@ export default function Presupuesto() {
   const archived = accounts.filter((a) => a.archived && !a.is_free && a.kind !== 'ingreso')
 
   const segments = [
-    { key: 'fijo', label: 'Fijos', value: f.fijo.planned, color: c.fijo },
+    { key: 'fijo', label: 'Fijas', value: f.fijo.planned, color: c.fijo },
     { key: 'variable', label: 'Variables', value: f.variable.planned, color: c.variable },
     { key: 'ahorro', label: 'Ahorro', value: f.ahorro.planned, color: c.ahorro },
     { key: 'free', label: 'Libre', value: Math.max(f.unassigned, 0), color: c.free }
@@ -353,7 +350,7 @@ export default function Presupuesto() {
     const ok = await confirm({
       tone: 'warn',
       title: actual > 0 ? `¿Dejar de usar "${acc.name}"?` : `¿Quitar "${acc.name}"?`,
-      message: actual > 0 ? 'Este mes ya tiene gastos anotados en ella, así que se queda aquí. Desde el próximo mes no aparecerá. Puedes recuperarla abajo, en "Categorías que ya no usas".' : 'Sale de tu presupuesto. Puedes recuperarla abajo, en "Categorías que ya no usas".',
+      message: actual > 0 ? 'Este mes ya tiene gastos anotados en ella, así que se queda aquí. Desde el próximo mes no aparecerá. Puedes recuperarla abajo, en "Cuentas que ya no usas".' : 'Sale de tu presupuesto. Puedes recuperarla abajo, en "Cuentas que ya no usas".',
       confirmText: actual > 0 ? 'Dejar de usar' : 'Quitar'
     })
     if (!ok) return
@@ -382,7 +379,7 @@ export default function Presupuesto() {
 
   async function deleteForever(acc) {
     if (!(await confirm({ tone: 'danger', title: `¿Eliminar "${acc.name}" para siempre?`, message: 'Si tiene gastos anotados no se puede eliminar; en ese caso déjala como está.', confirmText: 'Eliminar' }))) return
-    run(() => supabase.from('accounts').delete().eq('id', acc.id), 'Categoría eliminada')
+    run(() => supabase.from('accounts').delete().eq('id', acc.id), 'Cuenta eliminada')
   }
 
   async function removeIncome(t) {
@@ -398,7 +395,7 @@ export default function Presupuesto() {
     const ok = await confirm({
       tone: 'danger',
       title: `¿Borrar el presupuesto de ${periodLabel(period)}?`,
-      message: <>Se borran el sueldo, los montos y <b>todo lo anotado</b> en ese mes. Tus categorías no se tocan.<br /><br />No se puede deshacer.</>,
+      message: <>Se borran el sueldo, los montos y <b>todo lo anotado</b> en ese mes. Tus cuentas no se tocan.<br /><br />No se puede deshacer.</>,
       confirmText: 'Borrar mes'
     })
     if (!ok) return
@@ -490,7 +487,7 @@ export default function Presupuesto() {
               {f.unassigned >= 0 ? <IconCheck size={18} /> : <IconX size={18} />}
               <div>
                 {f.unassigned >= 0
-                  ? <>Te quedan <b>{m(f.unassigned)}</b> libres sin asignar ({pct(f.totalIncome > 0 ? f.unassigned / f.totalIncome : 0)}). Puedes gastarlos en lo que quieras o asignarlos a una categoría.</>
+                  ? <>Te quedan <b>{m(f.unassigned)}</b> libres sin asignar ({pct(f.totalIncome > 0 ? f.unassigned / f.totalIncome : 0)}). Puedes gastarlos en lo que quieras o asignarlos a una cuenta.</>
                   : <>Estás repartiendo <b>{m(-f.unassigned)}</b> más de lo que entra. Baja algún monto o anota tus otros ingresos.</>}
               </div>
             </div>
@@ -500,8 +497,8 @@ export default function Presupuesto() {
         <section className="card">
           <div className="card-head">
             <div>
-              <h3 className="card-title">Categorías</h3>
-              <p className="card-sub">Cambia un monto y se guarda solo. Los próximos meses parten con estos montos.</p>
+              <h3 className="card-title">Cuentas</h3>
+              <p className="card-sub">Cambia un monto y se guarda solo. Los próximos meses parten con estos montos. ¿Te sobra en una y te falta en otra? Mueve la plata con <IconSwap size={12} />.</p>
             </div>
           </div>
           <fieldset disabled={closed} style={{ border: 0, padding: 0, margin: 0 }}>
@@ -521,7 +518,7 @@ export default function Presupuesto() {
                       const over = kind !== 'ahorro' && r.actual > r.planned
                       return (
                         <div key={r.account_id} className="list-row budget-row">
-                          <button type="button" className="budget-name" onClick={() => acc && setEditing({ account: acc, actual: r.actual })} title="Editar categoría">
+                          <button type="button" className="budget-name" onClick={() => acc && setEditing({ account: acc, actual: r.actual })} title="Editar cuenta">
                             <span className="swatch" style={{ background: r.color }} />
                             <span className="budget-label">{r.name}</span>
                             <IconEdit size={12} className="budget-edit" />
@@ -529,12 +526,13 @@ export default function Presupuesto() {
                           <div className="budget-badges">
                             {kind === 'fijo' && typeof installmentAt(acc, period) === 'object' && installmentAt(acc, period) && <span className="badge badge-warn">Cuota {installmentAt(acc, period).n} de {installmentAt(acc, period).of}</span>}
                             {kind === 'fijo' && acc?.due_day && !done && <span className="badge">día {acc.due_day}</span>}
-                            {done && <span className="badge badge-ok"><IconCheck size={11} /> {kind === 'ahorro' ? 'Meta' : 'Pagado'}</span>}
+                            {done && <span className="badge badge-ok"><IconCheck size={11} /> {{ ahorro: 'Meta', variable: 'Todo usado' }[kind] ?? 'Pagado'}</span>}
                             {over && <span className="badge badge-danger">+{m(r.actual - r.planned)}</span>}
                             {!done && !over && r.actual > 0 && <span className="muted num" style={{ fontSize: 12 }}>{m(r.actual)} usado</span>}
                           </div>
                           <MoneyInput value={r.planned} onCommit={(n) => setPlanned(r.account_id, n)} className="input-sm" aria-label={`Monto ${r.name}`} />
                           <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                            <button type="button" className="icon-mini" onClick={() => setMoving(r.account_id)} title="Mover plata" aria-label={r.planned > r.actual ? `Mover plata de ${r.name} a otra cuenta` : `Traer plata a ${r.name}`}><IconSwap size={14} /></button>
                             {(kind === 'fijo' || kind === 'ahorro') && r.planned > r.actual ? (
                               <button className="pay-btn" onClick={() => pay(r)} title={kind === 'ahorro' ? 'Anotar el ahorro del mes' : 'Marcar como pagado'}>
                                 <IconCheck size={13} /> {kind === 'ahorro' ? 'Ahorré' : 'Pagué'}
@@ -564,7 +562,7 @@ export default function Presupuesto() {
 
           {archived.length > 0 && (
             <details className="archived">
-              <summary className="muted">Categorías que ya no usas ({archived.length})</summary>
+              <summary className="muted">Cuentas que ya no usas ({archived.length})</summary>
               <div className="list" style={{ marginTop: 8 }}>
                 {archived.map((a) => (
                   <div key={a.id} className="list-row" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
@@ -603,6 +601,17 @@ export default function Presupuesto() {
           }
           onClose={() => setArchiving(null)}
           onChoose={archiveSavings}
+        />
+      )}
+      {moving && (
+        <MoveMoneySheet
+          monthId={month.id}
+          rows={rows}
+          free={Math.max(f.free, 0)}
+          accountId={moving}
+          date={dateInPeriod(period)}
+          onClose={() => setMoving(null)}
+          onDone={() => { setMoving(null); refresh() }}
         />
       )}
       {closing && (

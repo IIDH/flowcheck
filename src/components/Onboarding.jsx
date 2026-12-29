@@ -28,12 +28,12 @@ const PRESETS = [
 const pretty = (v) => (parseAmount(v) ? new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(parseAmount(v)) : '')
 
 const GROUPS = [
-  { kind: 'fijo', title: 'Gastos fijos', hint: 'Lo mismo todos los meses' },
-  { kind: 'variable', title: 'Gastos variables', hint: 'Cambian mes a mes' },
+  { kind: 'fijo', title: 'Cuentas fijas', hint: 'Monto conocido, se paga y listo' },
+  { kind: 'variable', title: 'Cuentas variables', hint: 'Las vas usando durante el mes' },
   { kind: 'ahorro', title: 'Ahorro', hint: 'Lo que quieres apartar' }
 ]
 
-/** Primer uso: sueldo → en qué gastas → listo. Crea las categorías y el mes. */
+/** Primer uso: sueldo → en qué gastas → listo. Crea las cuentas y el mes. */
 export default function Onboarding({ onDone }) {
   const { period, currency, notify, profile } = useApp()
   const openAdd = useQuickAdd()
@@ -65,7 +65,7 @@ export default function Onboarding({ onDone }) {
 
   async function finish() {
     const chosen = items.filter((it) => it.on)
-    if (!chosen.length) return notify('Elige al menos una categoría', 'error')
+    if (!chosen.length) return notify('Elige al menos una cuenta', 'error')
     setBusy(true)
     const rows = chosen.map((it, i) => ({ name: it.name, kind: it.kind, default_amount: parseAmount(it.amount), sort: i, color: ACCOUNT_COLORS[i % ACCOUNT_COLORS.length] }))
     const { error } = await supabase.from('accounts').upsert(rows, { onConflict: 'user_id,name', ignoreDuplicates: true })
@@ -141,7 +141,7 @@ export default function Onboarding({ onDone }) {
           <form className="onboard-custom" onSubmit={addCustom}>
             <input className="input input-sm" placeholder="Otra (ej: Gimnasio)" value={custom.name} maxLength={60} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
             <select className="input input-sm" value={custom.kind} onChange={(e) => setCustom({ ...custom, kind: e.target.value })} aria-label="Tipo">
-              <option value="fijo">Fijo</option>
+              <option value="fijo">Fija</option>
               <option value="variable">Variable</option>
               <option value="ahorro">Ahorro</option>
             </select>
@@ -165,9 +165,9 @@ export default function Onboarding({ onDone }) {
         <div className="card onboard-card dc-current" style={{ textAlign: 'center' }}>
           <span className="onboard-done"><IconCheck size={32} strokeWidth={3} /></span>
           <h1 className="onboard-title">¡Listo! Tu presupuesto de {periodLabel(period)} está armado</h1>
-          <p className="muted">Después de tus gastos fijos y tu ahorro, tienes</p>
+          <p className="muted">Después de tus cuentas fijas y tu ahorro, tienes</p>
           <div className="onboard-big num">{money(canSpend, currency)}</div>
-          <p className="muted">para gastar este mes{totals.variable > 0 ? `: ${money(totals.variable, currency)} en tus gastos variables y ${money(Math.max(free, 0), currency)} libres` : ''}.</p>
+          <p className="muted">para gastar este mes{totals.variable > 0 ? `: ${money(totals.variable, currency)} en tus cuentas variables y ${money(Math.max(free, 0), currency)} libres` : ''}.</p>
           <div className="stack" style={{ gap: 10, marginTop: 22 }}>
             <button className="btn dc-cta btn-block" style={{ height: 50 }} onClick={() => { onDone(); openAdd({ mode: 'gasto' }) }}>Anotar mi primer gasto</button>
             <button className="btn btn-ghost btn-block" onClick={onDone}>Ver mi inicio</button>

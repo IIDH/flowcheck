@@ -30,7 +30,7 @@ export default function Movimientos() {
   const { accounts } = useAccounts({ includeArchived: true })
   const [params, setParams] = useSearchParams()
   const [txs, setTxs] = useState(null)
-  // Ajustes de presupuesto (exceso / sobrante en gastos fijos)
+  // Ajustes de presupuesto (exceso, sobrante o plata movida a mano)
   const [moves, setMoves] = useState([])
   const [filter, setFilter] = useState('all')
   const [outbox, setOutbox] = useState(getOutbox)
@@ -105,16 +105,16 @@ export default function Movimientos() {
   const nameOf = (id) => {
     if (!id) return FREE_LABEL
     const a = accounts?.find((x) => x.id === id)
-    return a ? (a.is_free ? FREE_LABEL : a.name) : 'una categoría'
+    return a ? (a.is_free ? FREE_LABEL : a.name) : 'una cuenta'
   }
   const colorOf = (id) => accounts?.find((x) => x.id === id)?.color
 
   async function removeMove(mv) {
     const l = moveLabel(mv, nameOf)
-    if (!(await confirm({ tone: 'danger', title: '¿Deshacer este ajuste?', message: <><b>{l.title}</b> · {money(mv.amount, currency)}<br />Los montos del presupuesto vuelven a como estaban. El gasto queda anotado.</>, confirmText: 'Deshacer' }))) return
-    const { error } = await revertMoves([mv])
+    if (!(await confirm({ tone: 'danger', title: l.transfer ? '¿Deshacer este movimiento?' : '¿Deshacer este ajuste?', message: <><b>{l.title}</b> · {money(mv.amount, currency)}<br />{l.transfer ? 'La plata vuelve a la cuenta de donde salió.' : 'Los montos del presupuesto vuelven a como estaban. El gasto queda anotado.'}</>, confirmText: 'Deshacer' }))) return
+    const { error } = await revertMoves([mv], { strict: true })
     if (error) return notify(friendlyError(error), 'error')
-    notify('Ajuste deshecho')
+    notify(l.transfer ? 'Movimiento deshecho' : 'Ajuste deshecho')
     loadTxs()
     reloadMonth()
   }
@@ -179,13 +179,13 @@ export default function Movimientos() {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600 }}>{moveLabel(t, nameOf).title}</div>
                         <div className="muted" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <span className="badge" style={{ marginRight: 6 }}>Ajuste</span>
+                          <span className="badge" style={{ marginRight: 6 }}>{moveLabel(t, nameOf).transfer ? 'Movida' : 'Ajuste'}</span>
                           {moveLabel(t, nameOf).detail}
                         </div>
                       </div>
                     </div>
                     <b className="num" style={{ color: moveLabel(t, nameOf).plus ? 'var(--ok)' : 'var(--muted)' }}>
-                      {moveLabel(t, nameOf).plus ? '+' : '−'}{money(t.amount, currency)}
+                      {moveLabel(t, nameOf).transfer ? '' : moveLabel(t, nameOf).plus ? '+' : '−'}{money(t.amount, currency)}
                     </b>
                     {!month.closed && (
                       <button className="dc-icon-btn" style={{ width: 32, height: 32 }} onClick={() => remove(t)} aria-label="Deshacer ajuste">

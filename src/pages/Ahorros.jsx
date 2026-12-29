@@ -65,7 +65,7 @@ export default function Ahorros() {
       ) : balances.length === 0 ? (
         <div className="card empty">
           <div className="empty-icon"><IconPiggy size={26} /></div>
-          <h3>Aún no tienes categorías de ahorro</h3>
+          <h3>Aún no tienes cuentas de ahorro</h3>
           <p className="lead" style={{ margin: '10px auto 20px' }}>Agrégala en Presupuesto, en la sección Ahorro.</p>
           <Link to="/presupuesto" className="btn dc-cta">Ir a Presupuesto <IconArrow className="arrow" size={16} /></Link>
         </div>

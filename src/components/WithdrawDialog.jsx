@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useConfirm } from './ConfirmDialog'
 import { todayISO } from '../lib/api'
 import { friendlyError, money, parseAmount } from '../lib/format'
 import { supabase } from '../lib/supabase'
-import { IconAlert } from './Icons'
+import { IconAlert, IconX } from './Icons'
+import Modal from './Modal'
 
 const REASONS = ['Emergencia médica', 'Reparación', 'Gasto imprevisto', 'Cumplí la meta', 'Viaje']
 
@@ -19,12 +20,6 @@ export default function WithdrawDialog({ account, balance, onClose, onDone }) {
   const [date, setDate] = useState(todayISO())
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const value = parseAmount(amount)
   const after = balance - value
@@ -61,20 +56,28 @@ export default function WithdrawDialog({ account, balance, onClose, onDone }) {
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal card dc-rise" role="dialog" aria-modal="true" aria-labelledby="wd-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
-        <span className="pill dc-mono"><span className="pill-dot" />Retiro de ahorro</span>
-        <h2 id="wd-title" style={{ fontSize: 24, marginTop: 14 }}>{account.name}</h2>
-        <p className="muted num" style={{ marginTop: 6, fontSize: 14 }}>Saldo actual: <b style={{ color: 'var(--text)' }}>{money(balance, currency)}</b></p>
+    <Modal className="sheet-backdrop" onClose={onClose}>
+      <form className="sheet card" role="dialog" aria-modal="true" aria-labelledby="wd-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
+        <div className="sheet-head">
+          <div className="sheet-grip" aria-hidden="true" />
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div style={{ minWidth: 0 }}>
+              <h3 id="wd-title" className="card-title">Sacar de {account.name}</h3>
+              <p className="card-sub num">Saldo actual: <b style={{ color: 'var(--text)' }}>{money(balance, currency)}</b></p>
+            </div>
+            <button type="button" className="dc-icon-btn" onClick={onClose} aria-label="Cerrar"><IconX size={16} /></button>
+          </div>
+        </div>
 
-        <div className="stack" style={{ gap: 14, marginTop: 18 }}>
+        <div className="sheet-body">
+        <div className="stack" style={{ gap: 14 }}>
           <label className="field">
             <span className="label">Monto a retirar</span>
-            <input className="input input-money" inputMode="decimal" placeholder="0" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, height: 54, fontFamily: 'var(--font-display)', fontWeight: 600 }} />
+            <input className="input input-money" inputMode="decimal" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: 22, height: 54, fontFamily: 'var(--font-display)', fontWeight: 600 }} />
           </label>
           <label className="field">
             <span className="label">¿Por qué sacas esta plata?</span>
-            <textarea className="input" rows={3} maxLength={140} required placeholder="Ej: se echó a perder el refrigerador" value={reason} onChange={(e) => setReason(e.target.value)} style={{ height: 'auto', padding: '12px 14px', resize: 'vertical', lineHeight: 1.4 }} />
+            <textarea className="input" rows={2} maxLength={140} required placeholder="Ej: se echó a perder el refrigerador" value={reason} onChange={(e) => setReason(e.target.value)} style={{ height: 'auto', padding: '12px 14px', resize: 'vertical', lineHeight: 1.4 }} />
           </label>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {REASONS.map((r) => (
@@ -87,24 +90,25 @@ export default function WithdrawDialog({ account, balance, onClose, onDone }) {
           </label>
         </div>
 
-        <div className="list" style={{ marginTop: 16 }}>
+        <div className="list">
           <div className="list-row" style={{ gridTemplateColumns: '1fr auto' }}>
             <span>Saldo después del retiro</span>
             <b className="num" style={{ color: after < 0 ? 'var(--danger)' : 'var(--text)' }}>{money(after, currency)}</b>
           </div>
         </div>
         {after < 0 && (
-          <div className="alert alert-warn" style={{ marginTop: 10 }}><IconAlert size={18} /><div>El retiro supera el saldo registrado de esta cuenta.</div></div>
+          <div className="alert alert-warn"><IconAlert size={18} /><div>El retiro supera el saldo registrado de esta cuenta.</div></div>
         )}
-        <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
+        <p className="muted" style={{ fontSize: 12, margin: 0 }}>
           La plata que sacas se suma a lo que te queda para gastar este mes. Cuando la gastes, anótala con el botón <b>+</b>.
         </p>
+        </div>
 
-        <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
+        <div className="sheet-foot sheet-foot-2">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="btn btn-danger" disabled={busy}>{busy ? 'Registrando…' : 'Registrar retiro'}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   )
 }

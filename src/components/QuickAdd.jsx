@@ -5,7 +5,7 @@ import { openMonth, todayISO } from '../lib/api'
 import { ensureFreeAccount, FREE_COLOR, FREE_LABEL, FREE_NAME } from '../lib/freeBalance'
 import { applyMove } from '../lib/budgetMoves'
 import { monthFigures } from '../lib/figures'
-import { friendlyError, money, parseAmount } from '../lib/format'
+import { friendlyError, money, parseAmount, typingAmount } from '../lib/format'
 import { enqueue, isNetworkError } from '../lib/offline'
 import { supabase } from '../lib/supabase'
 import { IconArrow, IconCheck, IconX } from './Icons'
@@ -24,12 +24,6 @@ const MODES = {
 const pad = (n) => String(n).padStart(2, '0')
 // En celulares el teclado se abre recién cuando el usuario toca el monto
 const isTouch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
-// Separador de miles mientras se escribe ("32500" → "32.500"); la coma queda para decimales
-const typing = (v) => {
-  const [int, dec] = String(v).replace(/[^\d,]/g, '').split(',')
-  const grouped = (int || '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return dec !== undefined ? `${grouped},${dec.slice(0, 2)}` : grouped
-}
 
 /** Proveedor del botón "+": abre la hoja para anotar desde cualquier pantalla. */
 export function QuickAddProvider({ children }) {
@@ -48,7 +42,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
   const [mode, setMode] = useState(initialMode)
   const [accounts, setAccounts] = useState(null)
   const [accountId, setAccountId] = useState(initialAccount ?? '')
-  const [amount, setAmount] = useState(initialAmount > 0 ? typing(String(initialAmount).replace('.', ',')) : '')
+  const [amount, setAmount] = useState(initialAmount > 0 ? typingAmount(String(initialAmount).replace('.', ',')) : '')
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
   const [usage, setUsage] = useState({})
@@ -56,9 +50,9 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
   const [added, setAdded] = useState([])
   const amountRef = useRef(null)
   const scrollRef = useRef(null)
-  // Cifras del mes para mostrar cuánto queda en cada categoría y en la plata libre
+  // Cifras del mes para mostrar cuánto queda en cada cuenta y en la plata libre
   const [fig, setFig] = useState(null)
-  // Gasto fijo distinto a lo presupuestado: de dónde sale lo que te pasaste / adónde va lo que sobró
+  // Gasto distinto a lo presupuestado: de dónde sale lo que te pasaste / adónde va lo que sobró
   const [cover, setCover] = useState(FREE)
   const [settled, setSettled] = useState(false)
   const [spare, setSpare] = useState(FREE)
@@ -75,7 +69,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
       .order('sort')
       .order('name')
       .then(({ data }) => setAccounts(data ?? []))
-    // Lo más usado primero: cuenta los últimos movimientos por categoría
+    // Lo más usado primero: cuenta los últimos movimientos por cuenta
     supabase
       .from('transactions')
       .select('account_id')
@@ -129,7 +123,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
       return [
         ...list.filter((a) => a.kind === 'variable').sort(byUse),
         ...list.filter((a) => a.kind === 'fijo').sort(byUse),
-        { id: FREE, name: FREE_LABEL, kind: 'free', color: FREE_COLOR, hint: 'Lo que no asignaste a ninguna categoría' }
+        { id: FREE, name: FREE_LABEL, kind: 'free', color: FREE_COLOR, hint: 'Lo que no asignaste a ninguna cuenta' }
       ]
     }
     if (mode === 'ingreso') {
@@ -160,7 +154,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
   function pickHint() {
     const value = parseAmount(amount)
     if (accountId === FREE) {
-      if (!fig) return 'Sale de tu plata libre: lo que no asignaste a ninguna categoría.'
+      if (!fig) return 'Sale de tu plata libre: lo que no asignaste a ninguna cuenta.'
       const after = fig.free - value
       return after >= 0 ? `Sale de tu plata libre. Te quedarían ${money(after, currency)} libres.` : `Sale de tu plata libre y te pasas por ${money(-after, currency)}.`
     }
@@ -169,8 +163,8 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
     const left = fig?.left?.[acc.id]
     if (acc.kind === 'fijo') {
       return left != null && value > left
-        ? `Gasto fijo: ya estaba reservado, pero te pasas por ${money(value - Math.max(left, 0), currency)} y eso sí baja lo que te queda.`
-        : 'Gasto fijo: ya estaba reservado en tu presupuesto, así que no cambia lo que te queda para gastar.'
+        ? `Cuenta fija: ya estaba reservada, pero te pasas por ${money(value - Math.max(left, 0), currency)} y eso sí baja lo que te queda.`
+        : 'Cuenta fija: ya estaba reservada en tu presupuesto, así que no cambia lo que te queda para gastar.'
     }
     if (left == null) return 'Baja lo que te queda para gastar.'
     const after = left - value
@@ -180,10 +174,10 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
   const m = (v) => money(v, currency)
   const picked = mode === 'gasto' ? accounts?.find((a) => a.id === accountId) : null
   const value = parseAmount(amount)
-  const fixedLeft = picked?.kind === 'fijo' && fig?.left?.[picked.id] != null ? fig.left[picked.id] : null
-  // Te pasas: lo que excede lo que faltaba pagar. Sobra: pagaste menos de lo que faltaba.
-  const overBy = fixedLeft != null && value > 0 ? Math.max(value - Math.max(fixedLeft, 0), 0) : 0
-  const spareBy = fixedLeft != null && value > 0 && value < fixedLeft ? fixedLeft - value : 0
+  const pickedLeft = ['fijo', 'variable'].includes(picked?.kind) && fig?.left?.[picked.id] != null ? fig.left[picked.id] : null
+  // Te pasas: lo que excede lo que quedaba. Sobra (solo fijas): pagaste menos de lo que faltaba.
+  const overBy = pickedLeft != null && value > 0 ? Math.max(value - Math.max(pickedLeft, 0), 0) : 0
+  const spareBy = picked?.kind === 'fijo' && pickedLeft != null && value > 0 && value < pickedLeft ? pickedLeft - value : 0
   const otherCats = (fig?.rows ?? [])
     .filter((r) => r.account_id !== picked?.id && !r.is_free && ['fijo', 'variable', 'ahorro'].includes(r.kind))
     .map((r) => ({ ...r, left: r.planned - r.actual }))
@@ -202,7 +196,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
       {sub && <small className="num">{sub}</small>}
     </button>
   )
-  const KIND_WORD = { fijo: 'fijo', variable: 'variable', ahorro: 'ahorro' }
+  const KIND_WORD = { fijo: 'cuenta fija', variable: 'cuenta variable', ahorro: 'ahorro' }
 
   const hasCategories = (accounts ?? []).some((a) => !a.is_free && a.kind !== 'ingreso')
 
@@ -230,7 +224,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
     e.preventDefault()
     const value = parseAmount(amount)
     if (!(value > 0)) return notify('Ingresa un monto mayor a 0', 'error')
-    if (!accountId) return notify(mode === 'gasto' ? '¿En qué lo gastaste? Elige una categoría' : 'Elige de dónde viene', 'error')
+    if (!accountId) return notify(mode === 'gasto' ? '¿En qué lo gastaste? Elige una cuenta' : 'Elige de dónde viene', 'error')
     if (!date) return notify('Elige la fecha', 'error')
     setBusy(true)
     try {
@@ -246,8 +240,10 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
         notify('Sin conexión: quedó guardado en el teléfono y se sincroniza al volver la red')
       }
       // Mueve el presupuesto del mes según lo que respondió (solo este mes)
-      let note = acc.kind === 'fijo' ? ' · gasto fijo, ya estaba reservado' : ''
-      if (fig && fig.monthId === month.id && (overBy > 0 || (spareBy > 0 && settled))) {
+      let note = acc.kind === 'fijo' ? ' · cuenta fija, ya estaba reservada' : ''
+      // Una variable cubierta con plata libre no mueve presupuesto: el exceso ya sale de ahí y se sigue viendo
+      if (acc.kind === 'variable' && overBy > 0 && cover === FREE) note = ` · ${m(overBy)} extra salió de ${FREE_LABEL}`
+      else if (fig && fig.monthId === month.id && (overBy > 0 || (spareBy > 0 && settled))) {
         const plan = Object.fromEntries(fig.rows.map((r) => [r.account_id, r.planned]))
         const over = overBy > 0
         const other = over ? cover : spare
@@ -333,7 +329,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
                   enterKeyHint="done"
                   placeholder="$0"
                   value={amount}
-                  onChange={(e) => setAmount(typing(e.target.value))}
+                  onChange={(e) => setAmount(typingAmount(e.target.value))}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
@@ -346,19 +342,19 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
               <div className="field">
                 <span className="label">{mode === 'gasto' ? '¿En qué?' : mode === 'ingreso' ? '¿Qué es?' : '¿Dónde lo apartas?'}</span>
                 {options.length > 10 && (
-                  <input className="input input-sm" type="search" placeholder="Buscar categoría" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar categoría" />
+                  <input className="input input-sm" type="search" placeholder="Buscar cuenta" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar cuenta" />
                 )}
                 {accounts === null ? (
                   <div className="skeleton" style={{ height: 40 }} />
                 ) : options.length === 0 ? (
-                  <p className="muted" style={{ fontSize: 13 }}>No tienes categorías de ahorro. Créala en <Link to="/presupuesto" onClick={onClose} className="legal-link">Presupuesto</Link>.</p>
+                  <p className="muted" style={{ fontSize: 13 }}>No tienes cuentas de ahorro. Créala en <Link to="/presupuesto" onClick={onClose} className="legal-link">Presupuesto</Link>.</p>
                 ) : (
                   <>
                     {(mode === 'gasto' && !search.trim()
                       ? [
-                          { key: 'variable', title: 'Variables · bajan lo que te queda', items: shown.filter((o) => o.kind === 'variable') },
-                          { key: 'fijo', title: 'Fijos · ya están reservados', items: shown.filter((o) => o.kind === 'fijo') },
-                          { key: 'free', title: 'Sin categoría', items: shown.filter((o) => o.kind === 'free') }
+                          { key: 'variable', title: 'Cuentas variables · bajan lo que te queda', items: shown.filter((o) => o.kind === 'variable') },
+                          { key: 'fijo', title: 'Cuentas fijas · ya están reservadas', items: shown.filter((o) => o.kind === 'fijo') },
+                          { key: 'free', title: 'Sin cuenta', items: shown.filter((o) => o.kind === 'free') }
                         ]
                       : [{ key: 'all', items: shown }]
                     )
@@ -377,7 +373,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
                           </div>
                         </div>
                       ))}
-                    {shown.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Ninguna categoría coincide.</span>}
+                    {shown.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Ninguna cuenta coincide.</span>}
                     {mode === 'gasto' && accountId && !overBy && !spareBy && <p className="pick-hint">{pickHint()}</p>}
                     {overBy > 0 && (
                       <div className="follow-up">
@@ -390,7 +386,7 @@ function QuickAddSheet({ mode: initialMode, accountId: initialAccount, amount: i
                           {cover === FREE
                             ? 'Sale de tu plata libre: baja lo que te queda para gastar.'
                             : `Le quitamos ${m(overBy)} al presupuesto de ${catName(cover)} (${KIND_WORD[otherCats.find((r) => r.account_id === cover)?.kind]}) este mes.`}
-                          {coverOptions.length === 0 && ' Ninguna otra categoría tiene saldo suficiente para cubrirlo.'}
+                          {coverOptions.length === 0 && ' Ninguna otra cuenta tiene saldo suficiente para cubrirlo.'}
                         </p>
                       </div>
                     )}

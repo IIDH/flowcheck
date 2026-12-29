@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { api } from '../lib/api'
 import { friendlyError, MONTHS, money, parseAmount, periodLabel } from '../lib/format'
 import { IconLock, IconPiggy } from './Icons'
+import Modal from './Modal'
 
 const QUICK_FEES = [2, 3, 4, 6, 12]
 const shift = ({ year, month }, k) => {
@@ -13,10 +14,13 @@ const shift = ({ year, month }, k) => {
 /**
  * Cierre de mes: muestra el sobrante (o déficit). Con sobrante, todo pasa al mes
  * siguiente como plata libre, salvo lo que el usuario elija mandar a un ahorro. Con déficit, cómo se paga: se descuenta
- * el mes siguiente, en cuotas (gasto fijo) o el mes siguiente parte sin deuda.
+ * el mes siguiente, en cuotas (cuenta fija) o el mes siguiente parte sin deuda.
  */
-export default function CloseMonthDialog({ available, savingsAccounts, onClose, onDone }) {
-  const { period, currency, notify } = useApp()
+export default function CloseMonthDialog({ period: target, available, savingsAccounts, confirmLabel = 'Cerrar mes', onClose, onDone }) {
+  const { period: viewed, currency, notify } = useApp()
+  // Por defecto el mes que se está mirando; también se puede cerrar otro (ej: el anterior)
+  const { year, month } = target ?? viewed
+  const period = { year, month }
   const surplus = Math.max(available, 0)
   const [accountId, setAccountId] = useState(savingsAccounts[0]?.id ?? '')
   // Por defecto el sobrante pasa al mes siguiente como plata libre; el usuario decide si manda algo al ahorro
@@ -25,12 +29,6 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
   const deficit = available < 0 ? -available : 0
   const [debt, setDebt] = useState('carry')
   const [fees, setFees] = useState('3')
-
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const amount = Math.min(parseAmount(toSavings), surplus)
   const n = Math.min(Math.max(parseInt(fees, 10) || 0, 0), 60)
@@ -55,7 +53,7 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <Modal onClose={onClose}>
       <div className="modal card dc-rise" role="dialog" aria-modal="true" aria-labelledby="close-title" onClick={(e) => e.stopPropagation()}>
         <span className="pill dc-mono"><span className="pill-dot" />Cierre de mes</span>
         <h2 id="close-title" style={{ fontSize: 24, marginTop: 14, textTransform: 'capitalize' }}>{periodLabel(period)}</h2>
@@ -70,7 +68,7 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
         {available > 0 ? (
           <div className="stack" style={{ gap: 14, marginTop: 18 }}>
             {savingsAccounts.length === 0 ? (
-              <p className="muted" style={{ fontSize: 14 }}>No tienes categorías de ahorro: todo lo que sobró pasará al mes siguiente como plata libre. Puedes crear una en Presupuesto.</p>
+              <p className="muted" style={{ fontSize: 14 }}>No tienes cuentas de ahorro: todo lo que sobró pasará al mes siguiente como plata libre. Puedes crear una en Presupuesto.</p>
             ) : (
               <>
                 <p className="muted" style={{ fontSize: 14, margin: 0 }}>Lo que sobró pasa al mes siguiente como <b>plata libre</b>. Si quieres, manda una parte a un ahorro.</p>
@@ -101,7 +99,7 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
             </button>
             <button type="button" className={`choice ${debt === 'installments' ? 'on' : ''}`} onClick={() => setDebt('installments')}>
               <span className="choice-dot" />
-              <span><b>Lo pago en cuotas</b><small>Se crea el gasto fijo “Crédito {periodLabel(period)}” y aparece solo en los meses de las cuotas.</small></span>
+              <span><b>Lo pago en cuotas</b><small>Se crea la cuenta fija “Crédito {periodLabel(period)}” y aparece solo en los meses de las cuotas.</small></span>
             </button>
             {debt === 'installments' && (
               <div className="debt-fees">
@@ -123,7 +121,7 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
               <span className="choice-dot" />
               <span><b>Empezar sin deuda</b><small>Ya lo cubrí por fuera (tarjeta, préstamo que llevo aparte).</small></span>
             </button>
-            {debt === 'forgive' && <p className="debt-warn">La app no te va a recordar esta deuda. Si la vas pagando, anótala como gasto fijo para que se descuente.</p>}
+            {debt === 'forgive' && <p className="debt-warn">La app no te va a recordar esta deuda. Si la vas pagando, anótala como cuenta fija para que se descuente.</p>}
           </div>
         ) : null}
 
@@ -152,10 +150,10 @@ export default function CloseMonthDialog({ available, savingsAccounts, onClose, 
         <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
           <button className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="btn dc-cta" onClick={confirm} disabled={busy || (amount > 0 && !accountId) || (deficit > 0 && debt === 'installments' && !(n >= 1))}>
-            <IconLock size={16} /> {busy ? 'Cerrando…' : 'Cerrar mes'}
+            <IconLock size={16} /> {busy ? 'Cerrando…' : confirmLabel}
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

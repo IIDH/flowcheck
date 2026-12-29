@@ -34,3 +34,4 @@ export const IconEdit = make(<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0
 export const IconDownload = make(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5M12 15V3" /></>)
 export const IconX = make(<path d="M18 6 6 18M6 6l12 12" />)
 export const IconMenu = make(<><circle cx="5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="19" cy="12" r="1.4" fill="currentColor" /></>)
+export const IconSwap = make(<path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4 4-4-4 4-4" />)

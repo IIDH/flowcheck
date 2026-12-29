@@ -316,7 +316,7 @@ body[data-theme='dark'] .badge-warn { color: var(--warn); }
 
 /* ------------------------------------------------------------------ modal */
 .modal-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: color-mix(in oklab, #000 45%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.modal { width: 100%; max-width: 460px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.modal { width: 100%; max-width: 460px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
 
 /* ------------------------------------------------------------------ sin scroll horizontal en móvil */
 /* Los destellos de fondo viven en una capa fija a pantalla completa que recorta

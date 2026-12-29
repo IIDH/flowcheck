@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   try {
     const { sent, gone } = await sendPush(subs, {
       title: 'Flowcheck · prueba',
-      body: 'Así te avisaremos cuando un gasto fijo esté por vencer.',
+      body: 'Así te avisaremos cuando una cuenta fija esté por vencer.',
       url: '/presupuesto',
       tag: 'flowcheck-test'
     })

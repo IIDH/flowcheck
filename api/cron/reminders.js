@@ -122,7 +122,7 @@ function buildPayload(items, currency) {
   }
   const total = items.reduce((s, a) => s + a.amount, 0)
   return {
-    title: `${items.length} gastos fijos por vencer`,
+    title: `${items.length} cuentas fijas por vencer`,
     body: `${items.map((a) => `${a.name} (${when(a.diff)})`).join(', ')} · ${fmt.format(total)} en total`,
     url: '/presupuesto',
     tag: 'due-many'

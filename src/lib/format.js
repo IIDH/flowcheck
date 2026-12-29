@@ -5,8 +5,8 @@ export const periodLabel = ({ year, month }) => `${MONTHS[month - 1]} ${year}`
 export const periodShort = ({ year, month }) => `${MONTHS_SHORT[month - 1]} ${String(year).slice(2)}`
 
 export const KINDS = {
-  fijo: { label: 'Gasto fijo', plural: 'Gastos fijos', hint: 'Lo mismo todos los meses: arriendo, cuentas, créditos' },
-  variable: { label: 'Gasto variable', plural: 'Gastos variables', hint: 'Cambia mes a mes: supermercado, transporte, salidas' },
+  fijo: { label: 'Cuenta fija', plural: 'Cuentas fijas', hint: 'Monto conocido, se paga y listo: arriendo, luz, créditos' },
+  variable: { label: 'Cuenta variable', plural: 'Cuentas variables', hint: 'La vas usando durante el mes: supermercado, transporte, salidas' },
   ahorro: { label: 'Ahorro', plural: 'Ahorro', hint: 'Lo que apartas: fondo de emergencia, metas, inversión' },
   ingreso: { label: 'Otro ingreso', plural: 'Otros ingresos', hint: 'Abonos, transferencias, bonos, ventas' }
 }
@@ -51,6 +51,13 @@ export function parseAmount(input) {
   else normalized = s.replace(/,/g, '')
   const n = Number.parseFloat(normalized)
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0
+}
+
+/** Separador de miles mientras se escribe ("32500" → "32.500"); la coma queda para decimales. */
+export const typingAmount = (v) => {
+  const [int, dec] = String(v).replace(/[^\d,]/g, '').split(',')
+  const grouped = (int || '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return dec !== undefined ? `${grouped},${dec.slice(0, 2)}` : grouped
 }
 
 export function friendlyError(err) {
