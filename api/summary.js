@@ -101,7 +101,11 @@ export default async function handler(req, res) {
     // Saldo libre: lo sin asignar de la imagen que se puede gastar sin cuenta
     freeUsed: round(accounts.filter((a) => a.is_free).reduce((t, a) => t + a.actual, 0))
   }
-  kpis.freeLeft = round(kpis.unassigned - kpis.freeUsed)
+  // Lo que te pasaste en una cuenta también sale de la plata libre (igual que src/lib/figures.js)
+  const overspent = accounts
+    .filter((a) => !a.is_free && ['fijo', 'variable', 'ahorro'].includes(a.kind))
+    .reduce((t, a) => t + Math.max(a.actual - a.planned, 0), 0)
+  kpis.freeLeft = round(kpis.unassigned - kpis.freeUsed - overspent)
 
   // Proyección del gasto variable al cierre (solo si el periodo es el mes en curso)
   const today = /^\d{4}-\d{2}-\d{2}$/.test(req.query.today || '') ? new Date(`${req.query.today}T12:00:00`) : new Date()

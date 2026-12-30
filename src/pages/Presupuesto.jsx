@@ -282,11 +282,16 @@ export default function Presupuesto() {
   const notInPlan = activeCats.filter((a) => !rows.some((r) => r.account_id === a.id) && !['before', 'after'].includes(installmentAt(a, period)))
   const archived = accounts.filter((a) => a.archived && !a.is_free && a.kind !== 'ingreso')
 
+  // Lo que ya salió de la plata libre: gastos sin cuenta + lo que te pasaste en alguna.
+  // Sin asignar − usado = f.free, la misma cifra que muestra Inicio.
+  const freeUsed = f.unassigned - f.free
+
   const segments = [
     { key: 'fijo', label: 'Fijas', value: f.fijo.planned, color: c.fijo },
     { key: 'variable', label: 'Variables', value: f.variable.planned, color: c.variable },
     { key: 'ahorro', label: 'Ahorro', value: f.ahorro.planned, color: c.ahorro },
-    { key: 'free', label: 'Libre', value: Math.max(f.unassigned, 0), color: c.free }
+    ...(freeUsed > 0 && f.unassigned > 0 ? [{ key: 'freeUsed', label: 'Libre ya gastado', value: Math.min(freeUsed, f.unassigned), color: c.plan }] : []),
+    { key: 'free', label: 'Libre', value: Math.max(f.free, 0), color: c.free }
   ]
 
   const setIncome = (n) => run(() => supabase.from('months').update({ income: n }).eq('id', month.id), 'Sueldo actualizado')
@@ -483,12 +488,14 @@ export default function Presupuesto() {
             <h3 className="card-title">Cómo lo repartes</h3>
             <p className="card-sub" style={{ marginBottom: 16 }}>De {m(f.totalIncome)} que entran este mes</p>
             <ImageBar segments={segments} total={f.totalIncome} currency={currency} />
-            <div className={`alert ${f.unassigned >= 0 ? 'alert-ok' : 'alert-danger'}`} style={{ marginTop: 16 }}>
-              {f.unassigned >= 0 ? <IconCheck size={18} /> : <IconX size={18} />}
+            <div className={`alert ${f.free >= 0 ? 'alert-ok' : 'alert-danger'}`} style={{ marginTop: 16 }}>
+              {f.free >= 0 ? <IconCheck size={18} /> : <IconX size={18} />}
               <div>
-                {f.unassigned >= 0
-                  ? <>Te quedan <b>{m(f.unassigned)}</b> libres sin asignar ({pct(f.totalIncome > 0 ? f.unassigned / f.totalIncome : 0)}). Puedes gastarlos en lo que quieras o asignarlos a una cuenta.</>
-                  : <>Estás repartiendo <b>{m(-f.unassigned)}</b> más de lo que entra. Baja algún monto o anota tus otros ingresos.</>}
+                {f.unassigned < 0
+                  ? <>Estás repartiendo <b>{m(-f.unassigned)}</b> más de lo que entra. Baja algún monto o anota tus otros ingresos.</>
+                  : f.free < 0
+                    ? <>Tenías <b>{m(f.unassigned)}</b> libres y te pasaste por <b>{m(-f.free)}</b>. Baja algún monto o anota tus otros ingresos.</>
+                    : <>Te quedan <b>{m(f.free)}</b> libres sin asignar ({pct(f.totalIncome > 0 ? f.free / f.totalIncome : 0)}).{freeUsed > 0 && <> Tenías {m(f.unassigned)} y ya usaste {m(freeUsed)}.</>} Puedes gastarlos en lo que quieras o asignarlos a una cuenta.</>}
               </div>
             </div>
           </section>
